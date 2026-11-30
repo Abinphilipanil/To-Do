@@ -1,0 +1,272 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Winter Arc Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* layout: one column; arc header + day grid, then habits and tasks side by side */
+:root{--bg:#eef3f6;--panel:#fff;--fg:#10222e;--muted:#566b79;--line:#cfdce4;--accent:#0b6a8f;--on:#fff;--cell:#dde8ee;--l1:#b5d7e5;--l2:#6fb0cb;--danger:#a33a3a;
+--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b141b;--panel:#121f29;--fg:#e4eff5;--muted:#93a9b7;--line:#243743;--accent:#7fd0ee;--on:#06202c;--cell:#1c2e3a;--l1:#234b5e;--l2:#397f9c;--danger:#f09a9a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b141b;--panel:#121f29;--fg:#e4eff5;--muted:#93a9b7;--line:#243743;--accent:#7fd0ee;--on:#06202c;--cell:#1c2e3a;--l1:#234b5e;--l2:#397f9c;--danger:#f09a9a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
+main{max-width:880px;margin:0 auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1,h2{font-family:var(--display);margin:0;line-height:1.05}
+h1{font-size:2.6rem}h2{font-size:1.45rem;margin-bottom:10px}
+.muted{color:var(--muted);margin:0;font-size:.92rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px 32px;margin:12px 0}
+.stats b{display:block;font:700 2.3rem/1 var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+.stats span{font-size:.85rem;color:var(--muted)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:5px}
+#grid button{height:34px;padding:0;border:2px solid transparent;border-radius:6px;background:var(--cell);color:var(--fg);font-size:.8rem;font-variant-numeric:tabular-nums}
+#grid button.p1{background:var(--l1)}#grid button.p2{background:var(--l2)}#grid button.p3{background:var(--accent);color:var(--on);font-weight:600}
+#grid button.today{border-color:var(--fg)}#grid button.sel{outline:3px solid var(--accent);outline-offset:1px}
+#grid button:disabled{opacity:.4;cursor:default}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+ul{list-style:none;margin:0 0 10px;padding:0}
+li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+li label{flex:1;min-width:0;display:flex;gap:10px;align-items:center;padding:10px 0;overflow-wrap:anywhere;cursor:pointer}
+li input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+li input:checked+span{text-decoration:line-through;color:var(--muted)}
+button,input,select{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:8px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.x{border:0;color:var(--muted);padding:6px 8px}
+button.confirm{color:var(--danger);font-weight:600}
+select,input[type=text],input[type=date]{min-width:0;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+form{display:flex;gap:8px}form input{flex:1}
+.dates{display:flex;flex-wrap:wrap;gap:12px}.dates label{display:grid;font-size:.85rem;color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+fieldset{border:0;margin:0;padding:0;display:contents}
+#status{min-height:1.5em}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.opts label{display:grid;flex:1 1 120px;min-width:0;font-size:.85rem;color:var(--muted)}
+.opts select,.opts input{width:100%;color:var(--fg)}
+li small{display:block;color:var(--muted);font-size:.8rem}
+li input:checked+span small{text-decoration:none}
+#ahead li{display:block;padding:8px 0}
+h3{font:700 1.15rem var(--display);margin:16px 0 6px}
+</style>
+<main>
+<header><h1>Winter Arc</h1><p class="muted" id="status" role="status">Loading your progress…</p></header>
+<fieldset id="all" disabled>
+<section>
+  <h2 id="dayTitle"></h2>
+  <div class="stats">
+    <div><b id="sStreak">0</b><span>day streak</span></div>
+    <div><b id="sFull">0</b><span>perfect days</span></div>
+    <div><b id="sRate">0%</b><span>habits done so far</span></div>
+    <div><b id="sLeft">0</b><span>days left</span></div>
+  </div>
+  <div id="grid"></div>
+  <p class="muted" style="margin-top:10px">Darker means more habits done. Tap any past day to fill it in.</p>
+</section>
+<div class="cols">
+  <section>
+    <h2 id="habitTitle">Today's habits</h2>
+    <ul id="habits"></ul>
+    <form id="habitForm"><input type="text" id="habitIn" maxlength="80" placeholder="New daily habit" aria-label="New daily habit"><button>Add habit</button></form>
+  </section>
+  <section>
+    <h2>To-do</h2>
+    <form id="taskForm" style="margin-bottom:8px"><input type="text" id="taskIn" maxlength="200" placeholder="What needs doing?" aria-label="New task"><button class="primary">Add task</button></form>
+    <div class="opts">
+      <label>Repeat<select id="rep"><option value="">Does not repeat</option><option value="daily">Every day</option><option value="monthly">Every month</option></select></label>
+      <label>Starts on<input type="date" id="from"></label>
+      <label id="untilBox" hidden>Ends on (optional)<input type="date" id="until"></label>
+    </div>
+    <ul id="tasks"></ul>
+    <button id="clear" hidden>Clear finished tasks</button>
+    <h3>Look ahead</h3>
+    <div class="opts"><label>Month<select id="month"></select></label></div>
+    <ul id="ahead"></ul>
+  </section>
+</div>
+<section>
+  <h2>Arc dates</h2>
+  <div class="dates"><label>Start<input type="date" id="start"></label><label>End<input type="date" id="end"></label></div>
+</section>
+</fieldset>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const S={
+ config:{start:"2026-11-26",end:"2026-12-31",habits:[{id:"h1",text:"DSA practice"},{id:"h2",text:"Exercise"},{id:"h3",text:"Project or study work"},{id:"h4",text:"Sleep on time"}]},
+ tasks:{items:[]},log:{days:{}}};
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const date=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((date(b)-date(a))/864e5);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const nice=s=>date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+let sel=null,today=iso(new Date()),refs=null;
+const status=t=>$("status").textContent=t;
+
+// one write at a time per document; always writes the latest state
+const busy={},dirty={};
+async function save(k){
+ dirty[k]=true;
+ if(!refs){try{localStorage.setItem("arc",JSON.stringify(S))}catch(e){status("Could not save in this browser.")}return}
+ if(busy[k])return;busy[k]=true;
+ while(dirty[k]){dirty[k]=false;
+  try{await refs[k].set(JSON.parse(JSON.stringify(S[k])));status("Saved")}
+  catch(e){status("Not saved. Check your connection, then make the change again.")}}
+ busy[k]=false;
+}
+
+const done=d=>{const l=S.log.days[d]||[];return S.config.habits.filter(h=>l.includes(h.id)).length};
+const full=d=>S.config.habits.length>0&&done(d)===S.config.habits.length;
+
+// repeat helpers: a monthly task on the 31st falls on the last day of shorter months
+const monthDay=(y,m,day)=>iso(new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate())));
+// all dates a task falls on between a and b
+function dates(x,a,b){
+ if(!x.repeat){const d=x.date;return d&&d>=a&&d<=b?[d]:[]}
+ const lo=a>x.start?a:x.start,hi=x.until&&x.until<b?x.until:b,out=[];
+ if(lo>hi)return out;
+ if(x.repeat==="daily"){for(let d=lo;d<=hi;d=add(d,1))out.push(d);return out}
+ const f=date(lo),day=date(x.start).getDate();
+ for(let i=0;;i++){const d=monthDay(f.getFullYear(),f.getMonth()+i,day);if(d>hi)return out;if(d>=lo)out.push(d)}
+}
+// the occurrence to tick off right now (latest one up to today)
+const current=x=>dates(x,x.repeat==="daily"?today:add(today,-31),today).pop();
+const nextAfter=x=>dates(x,add(today,1),add(today,400))[0];
+const isDone=(x,d)=>x.repeat?(x.doneDates||[]).includes(d):x.done;
+const kind=x=>x.repeat==="daily"?"Every day":x.repeat==="monthly"?"Monthly on day "+date(x.start).getDate():"One time";
+const long=s=>date(s).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+
+function renderTasks(){
+ const t=$("tasks");t.textContent="";
+ const list=[];
+ for(const x of S.tasks.items){
+  let d=null,note="";
+  if(x.repeat){
+   d=current(x);
+   if(!d){const n=nextAfter(x);if(!n)continue;note=kind(x)+" · starts "+long(n)}
+   else note=kind(x)+(x.repeat==="monthly"?" · due "+nice(d):"")+(x.until?" · ends "+long(x.until):"");
+  }else if(x.date&&x.date>today)note="Scheduled for "+long(x.date);
+  else if(x.date)note="Dated "+long(x.date);
+  const waiting=x.repeat?!d:!!(x.date&&x.date>today);
+  list.push({x,d,note,waiting,checked:!waiting&&isDone(x,d)});
+ }
+ list.sort((a,b)=>a.waiting-b.waiting||a.checked-b.checked);
+ for(const{x,d,note,waiting,checked}of list){
+  const li=row(x.text,checked,v=>{
+    if(x.repeat){const s=new Set(x.doneDates||[]);v?s.add(d):s.delete(d);x.doneDates=[...s].sort().slice(-62)}else x.done=v;
+    render();save("tasks")},
+   ()=>{S.tasks.items=S.tasks.items.filter(y=>y.id!==x.id);render();save("tasks")},x.id);
+  if(note){const m=document.createElement("small");m.textContent=note;li.querySelector("span").append(m)}
+  li.querySelector("input").disabled=waiting;t.append(li);
+ }
+ if(!list.length)t.append(note_("No tasks yet. Add your first one above."));
+ $("clear").hidden=!S.tasks.items.some(x=>!x.repeat&&x.done);
+}
+function note_(text){const li=document.createElement("li");li.className="muted";li.style.padding="10px 0";li.textContent=text;return li}
+
+function renderAhead(){
+ const m=$("month"),keep=m.value,now=date(today);
+ m.textContent="";
+ for(let i=0;i<13;i++){const f=new Date(now.getFullYear(),now.getMonth()+i,1);m.add(new Option(f.toLocaleDateString("en-IN",{month:"long",year:"numeric"}),iso(f)))}
+ if([...m.options].some(o=>o.value===keep))m.value=keep;else m.selectedIndex=1;
+ const f=date(m.value),a=m.value>today?m.value:today,b=iso(new Date(f.getFullYear(),f.getMonth()+1,0));
+ const ul=$("ahead");ul.textContent="";
+ const found=S.tasks.items.map(x=>({x,ds:dates(x,a,b)})).filter(e=>e.ds.length).sort((p,q)=>p.ds[0].localeCompare(q.ds[0]));
+ for(const{x,ds}of found){
+  const li=document.createElement("li"),s=document.createElement("small");li.textContent=x.text;
+  s.textContent=x.repeat==="daily"?"Every day, "+nice(ds[0])+" to "+nice(ds[ds.length-1])+" ("+ds.length+" days)":nice(ds[0])+" · "+kind(x);
+  li.append(s);ul.append(li);
+ }
+ if(!found.length)ul.append(note_("Nothing scheduled for this month."));
+}
+
+function row(text,checked,onCheck,onDel,key){
+ const li=document.createElement("li"),lab=document.createElement("label"),c=document.createElement("input"),s=document.createElement("span"),x=document.createElement("button");
+ c.type="checkbox";c.checked=checked;c.id="c-"+key;c.onchange=()=>onCheck(c.checked);s.textContent=text;lab.append(c,s);
+ x.type="button";x.className="x";x.textContent="Remove";x.setAttribute("aria-label","Remove "+text);
+ x.onclick=()=>{if(x.classList.contains("confirm"))return onDel();x.classList.add("confirm");x.textContent="Sure?";setTimeout(()=>{x.classList.remove("confirm");x.textContent="Remove"},3000)};
+ li.append(lab,x);return li;
+}
+
+function render(){
+ today=iso(new Date());
+ const{start,end,habits}=S.config,total=diff(start,end)+1,n=diff(start,today)+1;
+ const last=today<end?today:end;
+ if(!sel||sel>today||(sel<start&&sel!==today)||(sel>end&&sel!==today))sel=today<start?today:last;
+ $("dayTitle").textContent=n<1?"Starts "+nice(start):n>total?"Arc complete":"Day "+n+" of "+total;
+ let perfect=0,got=0,poss=0,streak=0;
+ for(let d=start;d<=last;d=add(d,1)){if(full(d))perfect++;got+=done(d);poss+=habits.length}
+ let d=full(last)?last:add(last,-1);while(d>=start&&full(d)){streak++;d=add(d,-1)}
+ $("sStreak").textContent=streak;$("sFull").textContent=perfect;
+ $("sRate").textContent=(poss?Math.round(got/poss*100):0)+"%";
+ $("sLeft").textContent=Math.max(0,Math.min(total,diff(today,end)));
+ const g=$("grid");g.textContent="";
+ for(let d=start,i=1;d<=end;d=add(d,1),i++){
+  const b=document.createElement("button"),k=done(d),r=habits.length?k/habits.length:0;
+  b.type="button";b.textContent=date(d).getDate();
+  b.className=[r>=1?"p3":r>=.5?"p2":r>0?"p1":"",d===today?"today":"",d===sel?"sel":""].join(" ");
+  b.disabled=d>today;b.title=nice(d)+": "+k+" of "+habits.length+" done";b.setAttribute("aria-label",b.title);
+  b.onclick=()=>{sel=d;render()};g.append(b);
+ }
+ const inArc=sel>=start&&sel<=end;
+ $("habitTitle").textContent=sel===today?"Today's habits":"Habits on "+nice(sel);
+ const h=$("habits");h.textContent="";
+ for(const x of habits){
+  const li=row(x.text,(S.log.days[sel]||[]).includes(x.id),v=>{const s=new Set(S.log.days[sel]||[]);v?s.add(x.id):s.delete(x.id);S.log.days[sel]=[...s];render();save("log")},
+   ()=>{S.config.habits=S.config.habits.filter(y=>y.id!==x.id);render();save("config")},x.id);
+  li.querySelector("input").disabled=!inArc;h.append(li);
+ }
+ renderTasks();renderAhead();
+ if(!$("from").value||$("from").value<today)$("from").value=today;
+ $("from").min=today;
+ $("start").value=start;$("end").value=end;
+}
+
+$("taskForm").onsubmit=e=>{
+ e.preventDefault();
+ const v=$("taskIn").value.trim();if(!v)return;
+ today=iso(new Date());
+ const repeat=$("rep").value,from=$("from").value||today,until=$("until").value;
+ if(from<today){status("Pick today or a later date.");return}
+ if(repeat&&until&&until<from){status("The end date must be on or after the start date.");return}
+ const x={id:uid(),text:v,done:false};
+ if(repeat){x.repeat=repeat;x.start=from;x.doneDates=[];if(until)x.until=until}
+ else if(from>today)x.date=from;
+ S.tasks.items.push(x);
+ $("taskIn").value="";$("rep").value="";$("from").value=today;$("until").value="";$("untilBox").hidden=true;
+ render();save("tasks")};
+$("rep").onchange=()=>{$("untilBox").hidden=!$("rep").value};
+$("month").onchange=renderAhead;
+$("habitForm").onsubmit=e=>{e.preventDefault();const v=$("habitIn").value.trim();if(!v)return;S.config.habits.push({id:uid(),text:v});$("habitIn").value="";render();save("config")};
+$("clear").onclick=()=>{S.tasks.items=S.tasks.items.filter(x=>x.repeat||!x.done);render();save("tasks")};
+for(const k of ["start","end"])$(k).onchange=e=>{
+ const next={...S.config,[k]:e.target.value};
+ if(!e.target.value||next.end<next.start||diff(next.start,next.end)>365){status("Pick an end date after the start, within one year.");e.target.value=S.config[k];return}
+ S.config=next;render();save("config")};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&iso(new Date())!==today){sel=null;render()}});
+
+const ready=()=>{$("all").disabled=false};
+function local(msg){try{const v=JSON.parse(localStorage.getItem("arc"));if(v&&v.config)Object.assign(S,v)}catch(e){}ready();render();status(msg)}
+
+(async()=>{
+ render();
+ let db=null,me=null;
+ try{if(window.claude){const[d,u]=await Promise.all([claude.use("db"),claude.use("user")]);db=d;me=u&&await u.id()}}catch(e){}
+ if(!db||!me)return local("Saving to this browser only. Sign in to Claude to sync across devices.");
+ const col=db.collection("data/users/"+me);
+ refs={config:col.doc("config"),tasks:col.doc("tasks"),log:col.doc("log")};
+ const loaded=new Set();
+ const timer=setTimeout(()=>status("Still trying to reach your saved progress…"),10000);
+ for(const k in refs)refs[k].onSnapshot(s=>{
+  if(s.metadata.fromCache)return;
+  if(s.exists&&!busy[k]&&!s.metadata.hasPendingWrites)S[k]=JSON.parse(JSON.stringify(s.data()));
+  loaded.add(k);
+  if(loaded.size===3){clearTimeout(timer);if($("all").disabled){ready();status("Synced. Your progress is private to your account.")}render()}
+ },()=>{clearTimeout(timer);$("all").disabled=true;status("Could not load your progress. Reload the page to try again.")});
+})();
+})();
+</script>
+
+</body></html>
